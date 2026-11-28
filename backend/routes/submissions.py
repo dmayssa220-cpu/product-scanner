@@ -9,7 +9,7 @@ from ..core.dependencies import get_current_user
 from ..models.submission import ProductSubmission
 from ..models.product import Product
 from ..models.user import User
-from ..services.push import send_push
+from ..app.services.push import send_push
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
 

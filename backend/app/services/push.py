@@ -2,7 +2,7 @@
 Nécessite les credentials d'un compte de service Firebase.
 """
 import httpx
-from ..core.config import settings
+from ...core.config import settings
 
 
 async def send_push(token: str, title: str, body: str) -> bool:

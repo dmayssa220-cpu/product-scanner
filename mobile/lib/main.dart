@@ -9,6 +9,7 @@ import 'data/repositories/preferences_repository.dart';
 import 'data/repositories/product_repository.dart';
 import 'data/repositories/submissions_repository.dart';
 import 'data/services/api_client.dart';
+import 'data/services/offline_cache.dart';
 import 'data/services/token_storage.dart';
 import 'data/ui/auth/auth_viewmodel.dart';
 import 'ui/scan/scan_viewmodel.dart';
@@ -28,6 +29,7 @@ class ProductScannerApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         Provider<TokenStorage>(create: (_) => TokenStorage()),
+        Provider<OfflineCache>(create: (_) => OfflineCache()),
         Provider<ApiClient>(
             create: (ctx) => ApiClient(storage: ctx.read<TokenStorage>())),
         ProxyProvider<ApiClient, AuthRepository>(
@@ -38,10 +40,12 @@ class ProductScannerApp extends StatelessWidget {
           update: (_, api, __) => SubmissionsRepository(api),
            ),
         ProxyProvider<ApiClient, ProductRepository>(
-          update: (_, api, __) => ProductRepository(api),
+          update: (ctx, api, __) =>
+              ProductRepository(api, ctx.read<OfflineCache>()),
         ),
         ProxyProvider<ApiClient, FavoritesRepository>(
-          update: (_, api, __) => FavoritesRepository(api),
+          update: (ctx, api, __) =>
+              FavoritesRepository(api, ctx.read<OfflineCache>()),
         ),
         ProxyProvider<ApiClient, HistoryRepository>(
           update: (_, api, __) => HistoryRepository(api),
@@ -51,6 +55,13 @@ class ProductScannerApp extends StatelessWidget {
         ),
         ProxyProvider<ApiClient, SubmissionsRepository>(
           update: (_, api, __) => SubmissionsRepository(api),
+        ),
+        Provider<OfflineCache>(create: (_) => OfflineCache()),
+        ProxyProvider2<ApiClient, OfflineCache, ProductRepository>(
+        update: (_, api, cache, __) => ProductRepository(api, cache),
+        ),
+        ProxyProvider2<ApiClient, OfflineCache, FavoritesRepository>(
+        update: (_, api, cache, __) => FavoritesRepository(api, cache),
         ),
         Provider<IdentifyRepository>(
           create: (ctx) =>
