@@ -9,6 +9,7 @@ from ..core.dependencies import get_current_user
 from ..models.submission import ProductSubmission
 from ..models.product import Product
 from ..models.user import User
+from ..services.push import send_push
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
 
@@ -126,8 +127,15 @@ async def approve(
     sub.reviewed_by = current.id
     await db.commit()
     await db.refresh(product)
+    submission_user = await db.get(User, sub.user_id)
+    if submission_user and submission_user.fcm_token:
+     await send_push(
+        submission_user.fcm_token,
+        "Produit approuvé",
+        f"Votre proposition « {product.name} » a été validée.",
+    )
     return {"product_id": str(product.id), "name": product.name}
-
+    
 
 @router.post("/admin/{submission_id}/reject", status_code=204)
 async def reject(

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import '../../data/repositories/submissions_repository.dart';
+import '../../repositories/submissions_repository.dart';
 
 class SubmissionFormView extends StatefulWidget {
   const SubmissionFormView({super.key, this.barcode});

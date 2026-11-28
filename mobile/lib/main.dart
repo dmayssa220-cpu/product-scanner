@@ -13,9 +13,11 @@ import 'data/services/token_storage.dart';
 import 'data/ui/auth/auth_viewmodel.dart';
 import 'ui/scan/scan_viewmodel.dart';
 import 'core/theme.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(const ProductScannerApp());
 }
 
@@ -32,6 +34,9 @@ class ProductScannerApp extends StatelessWidget {
           update: (ctx, api, previous) =>
               AuthRepository(api, ctx.read<TokenStorage>()),
         ),
+        ProxyProvider<ApiClient, SubmissionsRepository>(
+          update: (_, api, __) => SubmissionsRepository(api),
+           ),
         ProxyProvider<ApiClient, ProductRepository>(
           update: (_, api, __) => ProductRepository(api),
         ),

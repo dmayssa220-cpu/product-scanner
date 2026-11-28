@@ -6,6 +6,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
     vision_api_key: str = ""
+    fcm_server_key: str = ""
     api_v1_prefix: str = "/api/v1"
 
     class Config:

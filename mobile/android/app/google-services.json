@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "577394216868",
+    "project_id": "product-scanner-d2e09",
+    "storage_bucket": "product-scanner-d2e09.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:577394216868:android:9a8340b74dc8e097767b31",
+        "android_client_info": {
+          "package_name": "com.productscanner.product_scanner"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDbNA55GRNmTkBwiIxXqDbxIOe65oxdcJE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
