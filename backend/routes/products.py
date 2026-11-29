@@ -9,6 +9,8 @@ from ..models.user import User
 from ..models.scan_history import ScanHistory
 from ..app.services.scoring import compute_score, load_active_weights
 from ..app.services.alerts import compute_warnings
+from typing import Literal
+
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -35,17 +37,32 @@ async def get_by_barcode(
 async def search_products(
     q: str = Query(..., min_length=2),
     limit: int = Query(20, le=50),
+    category: str | None = Query(None),
+    min_score: float | None = Query(None, ge=0, le=100),
+    sort: Literal["score_desc", "score_asc", "name_asc", "recent"] = Query("score_desc"),
     db: AsyncSession = Depends(get_db),
-    current: User | None = Depends(get_optional_user),
 ):
     pattern = f"%{q}%"
-    stmt = (
-        select(Product)
-        .where(or_(Product.name.ilike(pattern), Product.brand.ilike(pattern)))
-        .limit(limit)
-    )
-    result = await db.execute(stmt)
-    return [await _serialize(p, db, current) for p in result.scalars().all()]
+    stmt = select(Product).where(or_(Product.name.ilike(pattern), Product.brand.ilike(pattern)))
+    if category:
+        stmt = stmt.where(Product.category == category)
+
+    products = (await db.execute(stmt.limit(100))).scalars().all()
+    serialized = [await _serialize(p, db) for p in products]
+
+    # Filtrer par score
+    if min_score is not None:
+        serialized = [s for s in serialized if s["score"]["total"] >= min_score]
+
+    # Tri
+    if sort == "score_desc":
+        serialized.sort(key=lambda s: s["score"]["total"], reverse=True)
+    elif sort == "score_asc":
+        serialized.sort(key=lambda s: s["score"]["total"])
+    elif sort == "name_asc":
+        serialized.sort(key=lambda s: s["name"].lower())
+
+    return serialized[:limit]
 
 
 @router.get("/{product_id}")
