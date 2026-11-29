@@ -50,11 +50,9 @@ async def search_products(
     products = (await db.execute(stmt.limit(100))).scalars().all()
     serialized = [await _serialize(p, db) for p in products]
 
-    # Filtrer par score
     if min_score is not None:
         serialized = [s for s in serialized if s["score"]["total"] >= min_score]
 
-    # Tri
     if sort == "score_desc":
         serialized.sort(key=lambda s: s["score"]["total"], reverse=True)
     elif sort == "score_asc":

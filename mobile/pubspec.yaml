@@ -27,7 +27,7 @@ dependencies:
   connectivity_plus: ^6.0.5
   share_plus: ^10.0.2
   path_provider: ^2.1.4
- 
+  fl_chart: ^0.69.0
 
   material_ui: ^1.11.1
 dev_dependencies:

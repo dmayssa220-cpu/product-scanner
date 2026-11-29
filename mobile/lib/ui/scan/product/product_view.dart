@@ -8,6 +8,7 @@ import '../../widgets/product_tile.dart';
 import 'product_viewmodel.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../core/share_formatter.dart';
+import '../../widgets/score_radar.dart';
 
 class ProductView extends StatelessWidget {
   const ProductView({super.key, required this.productId, this.initialProduct});
@@ -54,7 +55,26 @@ class ProductView extends StatelessWidget {
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _ScoreCard(score: p.score),
+                if (p.score != null)
+  LayoutBuilder(
+    builder: (context, constraints) {
+      final isWide = constraints.maxWidth > 600;
+      final radar = ScoreRadar(score: p.score!, size: isWide ? 240 : 200);
+      final card = _ScoreCard(score: p.score);
+      return isWide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(child: card),
+                const SizedBox(width: 16),
+                radar,
+              ],
+            )
+          : Column(
+              children: [card, const SizedBox(height: 16), radar],
+            );
+    },
+  ),
                 const SizedBox(height: 16),
                 _InfoRow(label: 'Marque', value: p.brand ?? '—'),
                 _InfoRow(label: 'Catégorie', value: p.category ?? '—'),

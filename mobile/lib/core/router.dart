@@ -8,7 +8,7 @@ import '../data/ui/home/home_view.dart';
 import '../data/ui/preferences/preferences_view.dart';
 import '../data/ui/scan/photo_scan_view.dart';
 import '../ui/home/history_view.dart';
-import '../ui/home/search_view.dart';
+import '../ui/search/search_view.dart';
 import '../ui/scan/product/product_view.dart';
 import '../ui/scan/scan_view.dart';
 import '../ui/compare/compare_view.dart';
