@@ -6,6 +6,8 @@ import '../../../data/models/product.dart';
 import '../../../data/repositories/product_repository.dart';
 import '../../widgets/product_tile.dart';
 import 'product_viewmodel.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../core/share_formatter.dart';
 
 class ProductView extends StatelessWidget {
   const ProductView({super.key, required this.productId, this.initialProduct});
@@ -35,10 +37,20 @@ class ProductView extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(
               title: Text(p.name),
+              
               actions: [
                 _FavoriteButton(productId: p.id),
+                IconButton(
+                 icon: const Icon(Icons.share_outlined),
+                 tooltip: 'Partager',
+                 onPressed: () => Share.share(
+              formatProductShareMessage(p),
+                subject: 'Product Scanner — ${p.name}',
+              ),
+            ),
               ],
             ),
+            
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -114,6 +126,7 @@ class ProductView extends StatelessWidget {
               icon: const Icon(Icons.compare_arrows),
               label: const Text('Comparer'),
             ),
+            
           );
         },
       ),

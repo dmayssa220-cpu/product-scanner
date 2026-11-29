@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
+import '../../../core/share_formatter.dart';
 import '../../models/product.dart';
 import '../../repositories/favorites_repository.dart';
 import '../../../ui/widgets/product_tile.dart';
@@ -57,7 +59,14 @@ class _FavoritesViewState extends State<FavoritesView> {
                 final product = items[i];
                 return ProductTile(
                   product: product,
-                  trailing: IconButton(
+                  trailing: Row(
+                   mainAxisSize: MainAxisSize.min,
+                   children: [
+                      IconButton(
+                     icon: const Icon(Icons.share_outlined),
+                     onPressed: () => Share.share(formatProductShareMessage(product)),
+                     ), 
+                      IconButton(
                     icon: const Icon(Icons.favorite, color: Colors.red),
                     onPressed: () async {
                       await context
@@ -66,6 +75,8 @@ class _FavoritesViewState extends State<FavoritesView> {
                       setState(() =>
                           _future = context.read<FavoritesRepository>().list());
                     },
+                  ),
+                   ],
                   ),
                 );
               },
