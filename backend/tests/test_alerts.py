@@ -1,4 +1,4 @@
-from backend.services.alerts import compute_warnings
+from backend.app.services.alerts import compute_warnings
 
 
 def test_alerte_gluten_detectee():
