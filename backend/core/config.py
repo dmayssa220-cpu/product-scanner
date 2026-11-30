@@ -13,3 +13,5 @@ class Settings(BaseSettings):
         env_file = ".env"
 
 settings = Settings()
+off_user_agent: str = "ProductScanner/1.0 (contact@productscanner.tn)"
+off_base_url: str = "https://world.openfoodfacts.org"
