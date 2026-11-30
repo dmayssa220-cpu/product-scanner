@@ -108,3 +108,4 @@ CREATE TABLE product_submissions (
 CREATE INDEX idx_submissions_status ON product_submissions(status, created_at DESC);
 CREATE INDEX idx_submissions_user ON product_submissions(user_id, created_at DESC);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS fcm_token VARCHAR(255);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS source VARCHAR(50) DEFAULT 'local';

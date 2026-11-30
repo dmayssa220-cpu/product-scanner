@@ -10,7 +10,7 @@ from ..models.scan_history import ScanHistory
 from ..app.services.scoring import compute_score, load_active_weights
 from ..app.services.alerts import compute_warnings
 from typing import Literal
-
+from ..services.openfoodfacts import fetch_product_by_barcode
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -21,10 +21,27 @@ async def get_by_barcode(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(get_optional_user),
 ):
+   
     result = await db.execute(select(Product).where(Product.barcode == barcode))
     product = result.scalar_one_or_none()
+
+    
     if not product:
-        raise HTTPException(status_code=404, detail="Produit introuvable")
+        off_data = await fetch_product_by_barcode(barcode)
+        if not off_data:
+            raise HTTPException(status_code=404, detail="Produit introuvable (local et Open Food Facts)")
+
+       
+        product = Product(**off_data)
+        db.add(product)
+        try:
+            await db.commit()
+            await db.refresh(product)
+        except Exception:
+           
+            await db.rollback()
+            result = await db.execute(select(Product).where(Product.barcode == barcode))
+            product = result.scalar_one()
 
     if current_user:
         db.add(ScanHistory(user_id=current_user.id, product_id=product.id, scan_type="barcode"))
@@ -158,6 +175,7 @@ async def _serialize(p: Product, db: AsyncSession, user: User | None = None) -> 
         "ingredients": p.ingredients,
         "nutrition_facts": p.nutrition_facts,
         "processing_level": p.processing_level,
+        "source": getattr(p, "source", "local"),
         "score": score.to_dict(),
         "score": score.to_dict(),
         "warnings": warnings,
