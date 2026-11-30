@@ -31,6 +31,7 @@ class Product {
     this.nutritionFacts = const {},
     this.ingredients = const [],
     this.score,
+    this.source='',
     this.warnings = const [],
   });
 
@@ -45,6 +46,7 @@ class Product {
   final List<dynamic> ingredients;
   final ProductScore? score;
   final List<ProductWarning> warnings;
+  final String source;  
 
   factory Product.fromJson(Map<String, dynamic> json) => Product(
         id: json['id'] as String,
@@ -53,6 +55,7 @@ class Product {
         brand: json['brand'] as String?,
         category: json['category'] as String?,
         imageUrl: json['image_url'] as String?,
+        source: json['source'] as String? ?? 'local',
         processingLevel: json['processing_level'] as int?,
         nutritionFacts:
             (json['nutrition_facts'] as Map?)?.cast<String, dynamic>() ??

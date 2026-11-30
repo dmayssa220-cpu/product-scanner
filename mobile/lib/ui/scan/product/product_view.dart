@@ -75,6 +75,23 @@ class ProductView extends StatelessWidget {
             );
     },
   ),
+  if (p.source == 'openfoodfacts')
+  Padding(
+    padding: const EdgeInsets.only(top: 4),
+    child: Row(
+      children: [
+        Icon(Icons.public, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(
+          'Données Open Food Facts',
+          style: TextStyle(
+            fontSize: 12,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
+    ),
+  ),
                 const SizedBox(height: 16),
                 _InfoRow(label: 'Marque', value: p.brand ?? '—'),
                 _InfoRow(label: 'Catégorie', value: p.category ?? '—'),

@@ -2,7 +2,7 @@
 Respecte les limites de débit (15 req/min) et le User-Agent personnalisé.
 """
 import httpx
-from ..core.config import settings
+from ...core.config import settings
 
 
 FIELDS = ",".join([

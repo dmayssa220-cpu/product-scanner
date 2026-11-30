@@ -10,7 +10,7 @@ from ..models.scan_history import ScanHistory
 from ..app.services.scoring import compute_score, load_active_weights
 from ..app.services.alerts import compute_warnings
 from typing import Literal
-from ..services.openfoodfacts import fetch_product_by_barcode
+from ..app.services.openfoodfacts import fetch_product_by_barcode
 
 router = APIRouter(prefix="/products", tags=["products"])
 
