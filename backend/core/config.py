@@ -7,11 +7,11 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60
     vision_api_key: str = ""
     fcm_server_key: str = ""
+    off_user_agent: str = "ProductScanner/1.0 (contact@productscanner.tn)"
+    off_base_url: str = "https://world.openfoodfacts.org"
     api_v1_prefix: str = "/api/v1"
 
     class Config:
         env_file = ".env"
 
 settings = Settings()
-off_user_agent: str = "ProductScanner/1.0 (contact@productscanner.tn)"
-off_base_url: str = "https://world.openfoodfacts.org"

@@ -26,6 +26,8 @@ class _PreferencesViewState extends State<PreferencesView> {
   final Set<String> _allergens = {};
   final Set<String> _diets = {};
   bool _loading = true;
+  bool _saving = false;
+  String? _error;
 
   @override
   void initState() {
@@ -34,24 +36,49 @@ class _PreferencesViewState extends State<PreferencesView> {
   }
 
   Future<void> _load() async {
-    final prefs = await context.read<PreferencesRepository>().get();
     setState(() {
-      _allergens.addAll(prefs.allergens);
-      _diets.addAll(prefs.diets);
-      _loading = false;
+      _loading = true;
+      _error = null;
     });
+    try {
+      final prefs = await context.read<PreferencesRepository>().get();
+      if (!mounted) return;
+      setState(() {
+        _allergens
+          ..clear()
+          ..addAll(prefs.allergens);
+        _diets
+          ..clear()
+          ..addAll(prefs.diets);
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   Future<void> _save() async {
+    setState(() => _saving = true);
     final prefs = UserPreferences(
       allergens: _allergens.toList(),
       diets: _diets.toList(),
     );
-    await context.read<PreferencesRepository>().save(prefs);
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Préférences enregistrées')),
-      );
+    try {
+      await context.read<PreferencesRepository>().save(prefs);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Préférences enregistrées')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Échec de l’enregistrement : $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -59,6 +86,32 @@ class _PreferencesViewState extends State<PreferencesView> {
   Widget build(BuildContext context) {
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Mes préférences')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 48),
+                const SizedBox(height: 16),
+                const Text('Impossible de charger vos préférences.'),
+                const SizedBox(height: 8),
+                Text(_error!, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Réessayer'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
     }
     return Scaffold(
       appBar: AppBar(title: const Text('Mes préférences')),
@@ -108,8 +161,14 @@ class _PreferencesViewState extends State<PreferencesView> {
           ),
           const SizedBox(height: 32),
           FilledButton.icon(
-            onPressed: _save,
-            icon: const Icon(Icons.save),
+            onPressed: _saving ? null : _save,
+            icon: _saving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.save),
             label: const Text('Enregistrer'),
           ),
         ],

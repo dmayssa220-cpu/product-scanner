@@ -13,6 +13,7 @@ class Product(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     brand: Mapped[str | None] = mapped_column(String(255))
     category: Mapped[str | None] = mapped_column(String(100))
+    source: Mapped[str] = mapped_column(String(50), default="local", server_default="local", nullable=False)
     image_url: Mapped[str | None] = mapped_column(String)
     ingredients: Mapped[dict] = mapped_column(JSONB, default=list)
     nutrition_facts: Mapped[dict] = mapped_column(JSONB, default=dict)
