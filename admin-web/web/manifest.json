@@ -1,0 +1,11 @@
+{
+  "name": "Product Scanner Admin",
+  "short_name": "Scanner Admin",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1565C0",
+  "description": "Back-office administrateur Product Scanner",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false
+}

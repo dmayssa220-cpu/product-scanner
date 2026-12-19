@@ -1,17 +1,20 @@
 from uuid import UUID
+import logging
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from ..core.database import get_db
-from ..core.dependencies import get_current_user
+from ..core.dependencies import get_current_user, require_admin
+from ..app.services.audit import record_admin_action
 from ..models.submission import ProductSubmission
 from ..models.product import Product
 from ..models.user import User
 from ..app.services.push import send_push
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
+logger = logging.getLogger(__name__)
 
 
 class SubmissionIn(BaseModel):
@@ -72,17 +75,11 @@ async def my_submissions(
     ]
 
 
-def _require_admin(user: User) -> None:
-    if not user.is_admin:
-        raise HTTPException(status_code=403, detail="Accès administrateur requis")
-
-
 @router.get("/admin/pending")
 async def list_pending(
     db: AsyncSession = Depends(get_db),
-    current: User = Depends(get_current_user),
+    current: User = Depends(require_admin),
 ):
-    _require_admin(current)
     stmt = (
         select(ProductSubmission)
         .where(ProductSubmission.status == "pending")
@@ -104,10 +101,10 @@ async def list_pending(
 @router.post("/admin/{submission_id}/approve", status_code=201)
 async def approve(
     submission_id: UUID,
+    request: Request,
     db: AsyncSession = Depends(get_db),
-    current: User = Depends(get_current_user),
+    current: User = Depends(require_admin),
 ):
-    _require_admin(current)
     sub = await db.get(ProductSubmission, submission_id)
     if not sub or sub.status != "pending":
         raise HTTPException(status_code=404, detail="Soumission introuvable ou déjà traitée")
@@ -125,26 +122,41 @@ async def approve(
     sub.status = "approved"
     sub.reviewed_at = datetime.now(timezone.utc)
     sub.reviewed_by = current.id
+    record_admin_action(
+        db,
+        admin=current,
+        action="approve",
+        resource="submission",
+        resource_id=sub.id,
+        old_value={"status": "pending"},
+        new_value={"status": "approved"},
+        ip_address=request.client.host if request.client else None,
+    )
     await db.commit()
     await db.refresh(product)
     submission_user = await db.get(User, sub.user_id)
     if submission_user and submission_user.fcm_token:
-     await send_push(
-        submission_user.fcm_token,
-        "Produit approuvé",
-        f"Votre proposition « {product.name} » a été validée.",
-    )
+        sent = await send_push(
+            submission_user.fcm_token,
+            "Produit approuvé",
+            f"Votre proposition « {product.name} » a été validée.",
+        )
+        if not sent:
+            logger.warning(
+                "Notification d'approbation non envoyée pour l'utilisateur %s",
+                submission_user.id,
+            )
     return {"product_id": str(product.id), "name": product.name}
     
 
 @router.post("/admin/{submission_id}/reject", status_code=204)
 async def reject(
     submission_id: UUID,
+    request: Request,
     reason: str = "",
     db: AsyncSession = Depends(get_db),
-    current: User = Depends(get_current_user),
+    current: User = Depends(require_admin),
 ):
-    _require_admin(current)
     sub = await db.get(ProductSubmission, submission_id)
     if not sub or sub.status != "pending":
         raise HTTPException(status_code=404, detail="Soumission introuvable ou déjà traitée")
@@ -152,4 +164,27 @@ async def reject(
     sub.rejection_reason = reason
     sub.reviewed_at = datetime.now(timezone.utc)
     sub.reviewed_by = current.id
+    record_admin_action(
+        db,
+        admin=current,
+        action="reject",
+        resource="submission",
+        resource_id=sub.id,
+        old_value={"status": "pending"},
+        new_value={"status": "rejected", "rejection_reason": reason},
+        ip_address=request.client.host if request.client else None,
+    )
     await db.commit()
+    submission_user = await db.get(User, sub.user_id)
+    if submission_user and submission_user.fcm_token:
+        sent = await send_push(
+            submission_user.fcm_token,
+            "Produit rejeté",
+            f"Votre proposition « {sub.payload.get('name', 'Produit')} » a été rejetée."
+            + (f" Motif : {reason}" if reason else ""),
+        )
+        if not sent:
+            logger.warning(
+                "Notification de rejet non envoyée pour l'utilisateur %s",
+                submission_user.id,
+            )

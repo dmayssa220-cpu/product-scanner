@@ -6,7 +6,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60
     vision_api_key: str = ""
-    fcm_server_key: str = ""
+    google_application_credentials: str = ""
     off_user_agent: str = "ProductScanner/1.0 (contact@productscanner.tn)"
     off_base_url: str = "https://world.openfoodfacts.org"
     api_v1_prefix: str = "/api/v1"

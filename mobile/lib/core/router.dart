@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import '../data/models/product.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/ui/submissions/admin_view.dart';
+import '../data/ui/submissions/submission_form_view.dart';
 import '../data/ui/auth/auth_view.dart';
 import '../data/ui/favorites/favorites_view.dart';
 import '../data/ui/home/home_view.dart';
@@ -29,6 +30,13 @@ GoRouter buildRouter(AuthRepository authRepo) {
       GoRoute(
         path: '/admin/submissions',
         builder: (_, __) => const SubmissionsAdminView(),
+      ),
+      GoRoute(
+        path: '/submissions/new',
+        builder: (context, state) {
+          final barcode = state.extra is String ? state.extra as String : null;
+          return SubmissionFormView(barcode: barcode);
+        },
       ),
       GoRoute(path: '/scan', builder: (context, state) => const ScanView()),
       GoRoute(path: '/search', builder: (context, state) => const SearchView()),

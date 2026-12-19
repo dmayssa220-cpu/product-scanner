@@ -24,6 +24,17 @@ async def get_current_user(
     return user
 
 
+async def require_admin(
+    current: User = Depends(get_current_user),
+) -> User:
+    if not current.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Accès administrateur requis",
+        )
+    return current
+
+
 async def get_optional_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),

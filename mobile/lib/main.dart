@@ -10,6 +10,7 @@ import 'data/repositories/product_repository.dart';
 import 'data/repositories/submissions_repository.dart';
 import 'data/services/api_client.dart';
 import 'data/services/offline_cache.dart';
+import 'data/services/push_service.dart';
 import 'data/services/token_storage.dart';
 import 'data/ui/auth/auth_viewmodel.dart';
 import 'ui/scan/scan_viewmodel.dart';
@@ -32,6 +33,9 @@ class ProductScannerApp extends StatelessWidget {
         Provider<OfflineCache>(create: (_) => OfflineCache()),
         Provider<ApiClient>(
             create: (ctx) => ApiClient(storage: ctx.read<TokenStorage>())),
+        ProxyProvider<ApiClient, PushService>(
+          update: (_, api, __) => PushService(api),
+        ),
         ProxyProvider<ApiClient, AuthRepository>(
           update: (ctx, api, previous) =>
               AuthRepository(api, ctx.read<TokenStorage>()),
@@ -71,16 +75,45 @@ class ProductScannerApp extends StatelessWidget {
           create: (ctx) => ScanViewModel(ctx.read<ProductRepository>()),
         ),
         ChangeNotifierProvider<AuthViewModel>(
-          create: (ctx) => AuthViewModel(ctx.read<AuthRepository>()),
+          create: (ctx) => AuthViewModel(
+            ctx.read<AuthRepository>(),
+            ctx.read<PushService>(),
+          ),
         ),
       ],
-      child: Builder(
-        builder: (ctx) => MaterialApp.router(
-          title: 'Product Scanner',
-          theme: AppTheme.light(),
-          routerConfig: buildRouter(ctx.read<AuthRepository>()),
+      child: PushBootstrap(
+        child: Builder(
+          builder: (ctx) => MaterialApp.router(
+            title: 'Product Scanner',
+            theme: AppTheme.light(),
+            routerConfig: buildRouter(ctx.read<AuthRepository>()),
+          ),
         ),
       ),
     );
   }
+}
+
+class PushBootstrap extends StatefulWidget {
+  const PushBootstrap({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<PushBootstrap> createState() => _PushBootstrapState();
+}
+
+class _PushBootstrapState extends State<PushBootstrap> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final pushService = context.read<PushService>();
+      await pushService.init();
+      await pushService.register();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

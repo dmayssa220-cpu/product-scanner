@@ -1,23 +1,44 @@
-"""Envoi de notifications via FCM HTTP v1.
-Nécessite les credentials d'un compte de service Firebase.
-"""
-import httpx
+"""Envoi de notifications Firebase Cloud Messaging via HTTP v1."""
+import asyncio
+import logging
+
+import firebase_admin
+from firebase_admin import credentials, messaging
+
 from ...core.config import settings
 
 
+logger = logging.getLogger(__name__)
+_firebase_app: firebase_admin.App | None = None
+
+
+def _get_firebase_app() -> firebase_admin.App:
+    global _firebase_app
+    if _firebase_app is not None:
+        return _firebase_app
+    if not settings.google_application_credentials:
+        raise RuntimeError("GOOGLE_APPLICATION_CREDENTIALS n'est pas configuré")
+
+    credential = credentials.Certificate(settings.google_application_credentials)
+    _firebase_app = firebase_admin.initialize_app(credential)
+    return _firebase_app
+
+
+def _send_message(token: str, title: str, body: str) -> str:
+    app = _get_firebase_app()
+    message = messaging.Message(
+        token=token,
+        notification=messaging.Notification(title=title, body=body),
+    )
+    return messaging.send(message, app=app)
+
+
 async def send_push(token: str, title: str, body: str) -> bool:
-    if not token or not settings.fcm_server_key:
+    if not token:
         return False
-    # FCM HTTP v1 avec clé serveur (legacy) — simplifié pour la V1
-    url = "https://fcm.googleapis.com/fcm/send"
-    headers = {
-        "Authorization": f"key={settings.fcm_server_key}",
-        "Content-Type": "application/json",
-    }
-    payload = {
-        "to": token,
-        "notification": {"title": title, "body": body},
-    }
-    async with httpx.AsyncClient(timeout=10.0) as client:
-        resp = await client.post(url, json=payload, headers=headers)
-    return resp.status_code == 200
+    try:
+        await asyncio.to_thread(_send_message, token, title, body)
+        return True
+    except Exception as error:
+        logger.exception("Échec de l'envoi FCM : %s", error)
+        return False
