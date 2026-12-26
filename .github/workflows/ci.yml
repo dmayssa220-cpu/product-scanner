@@ -41,4 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose build
+      - name: Build Docker images
+        env:
+          FIREBASE_CREDENTIALS_FILE: /dev/null
+        run: docker compose build

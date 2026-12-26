@@ -71,6 +71,12 @@ class _HomeViewState extends State<HomeView> {
                   label: const Text('Identifier par photo'),
                 ),
                 const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: () => context.push('/scan/ingredients'),
+                  icon: const Icon(Icons.document_scanner_outlined),
+                  label: const Text('Analyser les ingrédients'),
+                ),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () => context.push('/search'),
                   icon: const Icon(Icons.search),

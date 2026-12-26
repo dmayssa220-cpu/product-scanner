@@ -8,6 +8,7 @@ import '../data/ui/favorites/favorites_view.dart';
 import '../data/ui/home/home_view.dart';
 import '../data/ui/preferences/preferences_view.dart';
 import '../data/ui/scan/photo_scan_view.dart';
+import '../data/ui/scan/ingredient_scan_view.dart';
 import '../ui/home/history_view.dart';
 import '../ui/search/search_view.dart';
 import '../ui/scan/product/product_view.dart';
@@ -41,10 +42,13 @@ GoRouter buildRouter(AuthRepository authRepo) {
       GoRoute(path: '/scan', builder: (context, state) => const ScanView()),
       GoRoute(path: '/search', builder: (context, state) => const SearchView()),
       GoRoute(path: '/favorites', builder: (_, __) => const FavoritesView()),
-      GoRoute(path: '/compare',builder: (context, state) {final list = state.extra as List<Product>;
-    return CompareView(left: list[0], right: list[1]);
-  },
-),
+      GoRoute(
+        path: '/compare',
+        builder: (context, state) {
+          final list = state.extra as List<Product>;
+          return CompareView(left: list[0], right: list[1]);
+        },
+      ),
       GoRoute(
         path: '/preferences',
         builder: (_, __) => const PreferencesView(),
@@ -63,6 +67,10 @@ GoRouter buildRouter(AuthRepository authRepo) {
         },
       ),
       GoRoute(path: '/scan/photo', builder: (_, __) => const PhotoScanView()),
+      GoRoute(
+        path: '/scan/ingredients',
+        builder: (_, __) => const IngredientScanView(),
+      ),
     ],
   );
 }

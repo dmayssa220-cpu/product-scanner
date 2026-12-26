@@ -1,9 +1,14 @@
 import uuid
+from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
 
-from backend.app.services.vision import VisionError, normalize_barcode
+from backend.app.services.vision import (
+    VisionError,
+    normalize_barcode,
+    normalize_ingredients,
+)
 from backend.models.product import Product
 from backend.routes import identify as identify_route
 
@@ -46,6 +51,16 @@ def test_normalize_barcode_accepte_format_valide():
 @pytest.mark.parametrize("value", [None, 3017620422003, "abc", "123"])
 def test_normalize_barcode_refuse_format_invalide(value):
     assert normalize_barcode(value) is None
+
+
+def test_normalize_ingredients_nettoie_et_supprime_doublons():
+    assert normalize_ingredients([
+        " farine de blé ",
+        "FARINE DE BLÉ",
+        "",
+        123,
+        "  sucre   blanc ",
+    ]) == ["farine de blé", "sucre blanc"]
 
 
 @pytest.mark.asyncio
@@ -168,3 +183,55 @@ async def test_identify_convertit_erreur_vision_en_502(monkeypatch):
         await identify_route.identify(FakeUpload(), FakeDb(), None)
 
     assert exc.value.status_code == 502
+
+
+@pytest.mark.asyncio
+async def test_identify_ingredients_analyse_preferences(monkeypatch):
+    async def fake_ingredients(_image):
+        return {
+            "ingredients": ["farine de blé", "E322"],
+            "confidence": 0.92,
+        }
+
+    monkeypatch.setattr(
+        identify_route,
+        "identify_ingredients",
+        fake_ingredients,
+    )
+    current_user = SimpleNamespace(
+        preferences={"allergens": ["gluten"], "diets": []}
+    )
+
+    response = await identify_route.identify_ingredients_photo(
+        FakeUpload(),
+        current_user,
+    )
+
+    assert response["matched"] is True
+    assert response["ingredients"] == ["farine de blé", "E322"]
+    assert response["additives"] == [
+        {"code": "E322", "ingredient": "E322"}
+    ]
+    assert response["compatibility"]["status"] == "incompatible"
+    assert response["warnings"][0]["key"] == "gluten"
+
+
+@pytest.mark.asyncio
+async def test_identify_ingredients_refuse_liste_vide(monkeypatch):
+    async def fake_ingredients(_image):
+        return {"ingredients": [], "confidence": 0}
+
+    monkeypatch.setattr(
+        identify_route,
+        "identify_ingredients",
+        fake_ingredients,
+    )
+
+    response = await identify_route.identify_ingredients_photo(
+        FakeUpload(),
+        None,
+    )
+
+    assert response["matched"] is False
+    assert response["ingredients"] == []
+    assert response["compatibility"]["status"] == "unknown"
