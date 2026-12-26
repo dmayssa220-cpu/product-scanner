@@ -6,7 +6,12 @@ from ..core.dependencies import get_optional_user
 from ..models.product import Product
 from ..models.user import User
 from ..models.scan_history import ScanHistory
-from ..app.services.vision import identify_product, VisionError
+from ..app.services.vision import (
+    identify_product,
+    normalize_barcode,
+    VisionError,
+)
+from ..app.services.product_lookup import find_or_create_product_by_barcode
 
 router = APIRouter(prefix="/identify", tags=["identify"])
 
@@ -33,18 +38,26 @@ async def identify(
     except VisionError as e:
         raise HTTPException(status_code=502, detail=str(e))
 
-    if not result.get("name") or result.get("confidence", 0) < 0.5:
-        return {"matched": False, "vision": result, "product": None}
+    barcode = normalize_barcode(result.get("barcode"))
+    try:
+        confidence = float(result.get("confidence", 0))
+    except (TypeError, ValueError):
+        confidence = 0
 
+    if not result.get("name") or confidence < 0.5:
+        return _not_matched(result, barcode, None)
 
-    pattern = f"%{result['name']}%"
-    brand_pattern = f"%{result.get('brand') or ''}%"
-    stmt = (
-        select(Product)
-        .where(or_(Product.name.ilike(pattern), Product.brand.ilike(brand_pattern)))
-        .limit(1)
-    )
-    product = (await db.execute(stmt)).scalar_one_or_none()
+    product = None
+    source = None
+    if barcode:
+        product, source = await find_or_create_product_by_barcode(db, barcode)
+        if not product:
+            source = "openfoodfacts"
+
+    if not product:
+        product = await _find_local_product(db, result)
+        if product:
+            source = "local"
 
     if product and current_user:
         db.add(ScanHistory(user_id=current_user.id, product_id=product.id, scan_type="photo"))
@@ -53,5 +66,37 @@ async def identify(
     return {
         "matched": product is not None,
         "vision": result,
+        "barcode": barcode,
+        "source": source,
         "product_id": str(product.id) if product else None,
+        "product": None,
+    }
+
+
+async def _find_local_product(db: AsyncSession, vision_result: dict) -> Product | None:
+    name = vision_result.get("name")
+    brand = vision_result.get("brand")
+    if not name:
+        return None
+
+    conditions = [Product.name.ilike(f"%{name}%")]
+    if brand:
+        conditions.append(Product.brand.ilike(f"%{brand}%"))
+
+    stmt = select(Product).where(or_(*conditions)).limit(1)
+    return (await db.execute(stmt)).scalar_one_or_none()
+
+
+def _not_matched(
+    vision_result: dict,
+    barcode: str | None,
+    source: str | None,
+) -> dict:
+    return {
+        "matched": False,
+        "vision": vision_result,
+        "barcode": barcode,
+        "source": source,
+        "product_id": None,
+        "product": None,
     }

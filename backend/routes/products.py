@@ -8,9 +8,10 @@ from ..models.product import Product
 from ..models.user import User
 from ..models.scan_history import ScanHistory
 from ..app.services.scoring import compute_score, load_active_weights
-from ..app.services.alerts import compute_warnings
+from ..app.services.score_explanation import explain_score
+from ..app.services.alerts import compute_compatibility, compute_warnings
 from typing import Literal
-from ..app.services.openfoodfacts import fetch_product_by_barcode
+from ..app.services.product_lookup import find_or_create_product_by_barcode
 
 router = APIRouter(prefix="/products", tags=["products"])
 
@@ -21,27 +22,12 @@ async def get_by_barcode(
     db: AsyncSession = Depends(get_db),
     current_user: User | None = Depends(get_optional_user),
 ):
-   
-    result = await db.execute(select(Product).where(Product.barcode == barcode))
-    product = result.scalar_one_or_none()
-
-    
+    product, _ = await find_or_create_product_by_barcode(db, barcode)
     if not product:
-        off_data = await fetch_product_by_barcode(barcode)
-        if not off_data:
-            raise HTTPException(status_code=404, detail="Produit introuvable (local et Open Food Facts)")
-
-       
-        product = Product(**off_data)
-        db.add(product)
-        try:
-            await db.commit()
-            await db.refresh(product)
-        except Exception:
-           
-            await db.rollback()
-            result = await db.execute(select(Product).where(Product.barcode == barcode))
-            product = result.scalar_one()
+        raise HTTPException(
+            status_code=404,
+            detail="Produit introuvable (local et Open Food Facts)",
+        )
 
     if current_user:
         db.add(ScanHistory(user_id=current_user.id, product_id=product.id, scan_type="barcode"))
@@ -135,7 +121,17 @@ async def get_score(product_id: UUID, db: AsyncSession = Depends(get_db)):
         processing_level=product.processing_level,
         weights=weights,
     )
-    return {**score.to_dict(), "weights_used": weights}
+    return {
+        **score.to_dict(),
+        "weights_used": weights,
+        "explanation": explain_score(
+            product.nutrition_facts or {},
+            product.ingredients or [],
+            product.processing_level,
+            score,
+            weights,
+        ),
+    }
 
 @router.get("/compare")
 async def compare(
@@ -164,7 +160,9 @@ async def _serialize(p: Product, db: AsyncSession, user: User | None = None) -> 
         processing_level=p.processing_level,
         weights=weights,
     )
-    warnings = compute_warnings(p.ingredients or [], user.preferences if user else {})
+    preferences = (user.preferences or {}) if user else {}
+    warnings = compute_warnings(p.ingredients or [], preferences)
+    compatibility = compute_compatibility(p.ingredients or [], preferences)
     return {
         "id": str(p.id),
         "barcode": p.barcode,
@@ -176,7 +174,16 @@ async def _serialize(p: Product, db: AsyncSession, user: User | None = None) -> 
         "nutrition_facts": p.nutrition_facts,
         "processing_level": p.processing_level,
         "source": getattr(p, "source", "local"),
-        "score": score.to_dict(),
-        "score": score.to_dict(),
+        "score": {
+            **score.to_dict(),
+            "explanation": explain_score(
+                p.nutrition_facts or {},
+                p.ingredients or [],
+                p.processing_level,
+                score,
+                weights,
+            ),
+        },
         "warnings": warnings,
+        "compatibility": compatibility,
     }

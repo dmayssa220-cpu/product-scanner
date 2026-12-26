@@ -19,6 +19,7 @@ class _PhotoScanViewState extends State<PhotoScanView> {
   String? _error;
   String? _matchedProductId;
   String? _lastBarcode;
+  String? _matchSource;
 
   Future<void> _pick(ImageSource source) async {
     final picked = await _picker.pickImage(source: source, imageQuality: 85);
@@ -27,6 +28,8 @@ class _PhotoScanViewState extends State<PhotoScanView> {
       _image = File(picked.path);
       _error = null;
       _matchedProductId = null;
+      _lastBarcode = null;
+      _matchSource = null;
     });
     await _identify();
   }
@@ -37,10 +40,21 @@ class _PhotoScanViewState extends State<PhotoScanView> {
     try {
       final result = await context.read<IdentifyRepository>().identify(_image!);
       final id = result['product_id'] as String?;
+      final barcode = result['barcode'] as String?;
+      final source = result['source'] as String?;
       if (id == null) {
-        setState(() => _error = 'Produit non reconnu dans notre base.');
+        setState(() {
+          _lastBarcode = barcode;
+          _error = barcode == null
+              ? 'Produit non reconnu dans notre base.'
+              : 'Code-barres $barcode introuvable dans Open Food Facts.';
+        });
       } else {
-        setState(() => _matchedProductId = id);
+        setState(() {
+          _matchedProductId = id;
+          _lastBarcode = barcode;
+          _matchSource = source;
+        });
       }
     } catch (e) {
       setState(() => _error = e.toString());
@@ -66,11 +80,23 @@ class _PhotoScanViewState extends State<PhotoScanView> {
               padding: const EdgeInsets.all(16),
               child: Text(_error!, style: const TextStyle(color: Colors.red)),
             ),
+          if (_matchSource != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                _matchSource == 'openfoodfacts'
+                    ? 'Produit trouvé via Open Food Facts.'
+                    : 'Produit trouvé dans la base locale.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          if (_error != null)
             TextButton.icon(
-           onPressed: () => context.push('/submissions/new', extra: _lastBarcode),
-           icon: const Icon(Icons.add),
-           label: const Text('Proposer ce produit'),
-),
+              onPressed: () =>
+                  context.push('/submissions/new', extra: _lastBarcode),
+              icon: const Icon(Icons.add),
+              label: const Text('Proposer ce produit'),
+            ),
           if (_matchedProductId != null)
             Padding(
               padding: const EdgeInsets.all(16),

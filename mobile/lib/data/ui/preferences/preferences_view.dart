@@ -160,6 +160,12 @@ class _PreferencesViewState extends State<PreferencesView> {
                 .toList(),
           ),
           const SizedBox(height: 32),
+          const Text(
+            'Ces alertes utilisent la liste des ingrédients. '
+            'Vérifiez toujours l’emballage, surtout en cas d’allergie sévère.',
+            style: TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _saving ? null : _save,
             icon: _saving

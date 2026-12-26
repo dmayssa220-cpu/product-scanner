@@ -38,60 +38,74 @@ class ProductView extends StatelessWidget {
           return Scaffold(
             appBar: AppBar(
               title: Text(p.name),
-              
               actions: [
                 _FavoriteButton(productId: p.id),
                 IconButton(
-                 icon: const Icon(Icons.share_outlined),
-                 tooltip: 'Partager',
-                 onPressed: () => Share.share(
-              formatProductShareMessage(p),
-                subject: 'Product Scanner — ${p.name}',
-              ),
-            ),
+                  icon: const Icon(Icons.share_outlined),
+                  tooltip: 'Partager',
+                  onPressed: () => Share.share(
+                    formatProductShareMessage(p),
+                    subject: 'Product Scanner — ${p.name}',
+                  ),
+                ),
               ],
             ),
-            
             body: ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 if (p.score != null)
-  LayoutBuilder(
-    builder: (context, constraints) {
-      final isWide = constraints.maxWidth > 600;
-      final radar = ScoreRadar(score: p.score!, size: isWide ? 240 : 200);
-      final card = _ScoreCard(score: p.score);
-      return isWide
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(child: card),
-                const SizedBox(width: 16),
-                radar,
-              ],
-            )
-          : Column(
-              children: [card, const SizedBox(height: 16), radar],
-            );
-    },
-  ),
-  if (p.source == 'openfoodfacts')
-  Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: Row(
-      children: [
-        Icon(Icons.public, size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
-        const SizedBox(width: 4),
-        Text(
-          'Données Open Food Facts',
-          style: TextStyle(
-            fontSize: 12,
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ],
-    ),
-  ),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final isWide = constraints.maxWidth > 600;
+                      final radar =
+                          ScoreRadar(score: p.score!, size: isWide ? 240 : 200);
+                      final card = _ScoreCard(score: p.score);
+                      return isWide
+                          ? Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(child: card),
+                                const SizedBox(width: 16),
+                                radar,
+                              ],
+                            )
+                          : Column(
+                              children: [
+                                card,
+                                const SizedBox(height: 16),
+                                radar
+                              ],
+                            );
+                    },
+                  ),
+                if (p.score?.explanation != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: _ScoreExplanationCard(
+                      explanation: p.score!.explanation!,
+                    ),
+                  ),
+                if (p.source == 'openfoodfacts')
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Icon(Icons.public,
+                            size: 14,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Données Open Food Facts',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 16),
                 _InfoRow(label: 'Marque', value: p.brand ?? '—'),
                 _InfoRow(label: 'Catégorie', value: p.category ?? '—'),
@@ -101,6 +115,11 @@ class ProductView extends StatelessWidget {
                       label: 'Niveau de transformation (NOVA)',
                       value: '${p.processingLevel}'),
                 const SizedBox(height: 24),
+                if (p.compatibility != null)
+                  _CompatibilityCard(
+                    compatibility: p.compatibility!,
+                  ),
+                if (p.compatibility != null) const SizedBox(height: 16),
                 if (p.ingredients.isNotEmpty) ...[
                   const Text('Ingrédients',
                       style:
@@ -118,6 +137,9 @@ class ProductView extends StatelessWidget {
                                     color: Colors.red),
                                 title: Text(w.message,
                                     style: const TextStyle(color: Colors.red)),
+                                subtitle: w.matched == null
+                                    ? null
+                                    : Text('Ingrédient détecté : ${w.matched}'),
                               ),
                             ))
                         .toList(),
@@ -131,6 +153,7 @@ class ProductView extends StatelessWidget {
                     if (snapshot.connectionState != ConnectionState.done) {
                       return const Center(child: CircularProgressIndicator());
                     }
+
                     if (snapshot.hasError) {
                       return Text(
                         'Impossible de charger les alternatives : ${snapshot.error}',
@@ -163,7 +186,6 @@ class ProductView extends StatelessWidget {
               icon: const Icon(Icons.compare_arrows),
               label: const Text('Comparer'),
             ),
-            
           );
         },
       ),
@@ -204,6 +226,112 @@ Future<void> _openComparePicker(
   );
   if (candidate != null && context.mounted) {
     context.push('/compare', extra: [current, candidate]);
+  }
+}
+
+class _CompatibilityCard extends StatelessWidget {
+  const _CompatibilityCard({required this.compatibility});
+
+  final ProductCompatibility compatibility;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, icon, text) = switch (compatibility.status) {
+      'incompatible' => (
+          Colors.red,
+          Icons.warning_amber_rounded,
+          'Incompatible avec vos préférences',
+        ),
+      'compatible' => (
+          Colors.green,
+          Icons.check_circle_outline,
+          'Compatible avec vos préférences',
+        ),
+      'unknown' => (
+          Colors.orange,
+          Icons.help_outline,
+          'Impossible de vérifier avec les données disponibles',
+        ),
+      _ => (
+          Colors.grey,
+          Icons.tune,
+          'Configurez vos préférences pour recevoir des alertes',
+        ),
+    };
+
+    return Card(
+      color: color.withValues(alpha: 0.1),
+      child: ListTile(
+        leading: Icon(icon, color: color),
+        title: Text(text, style: TextStyle(color: color)),
+        subtitle: compatibility.warningCount > 0
+            ? Text('${compatibility.warningCount} alerte(s) détectée(s)')
+            : null,
+      ),
+    );
+  }
+}
+
+class _ScoreExplanationCard extends StatelessWidget {
+  const _ScoreExplanationCard({required this.explanation});
+
+  final ScoreExplanation explanation;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Pourquoi ce score ?',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(explanation.summary),
+            const SizedBox(height: 16),
+            ...explanation.factors.map(
+              (factor) => Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            factor.label,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          '${factor.score.toStringAsFixed(0)}/100',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${factor.detail} '
+                      'Poids : ${(factor.weight * 100).toStringAsFixed(0)} %, '
+                      'contribution : '
+                      '${factor.contribution.toStringAsFixed(1)} points.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
